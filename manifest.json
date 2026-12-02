@@ -1,0 +1,37 @@
+{
+  "name": "MolBrief — Günlük MBG Makale Analizi",
+  "short_name": "MolBrief",
+  "description": "Moleküler Biyoloji ve Genetik alanında günlük rastgele hakemli makale keşfi, tam metin/PDF ayıklama, Unpaywall ve kurumsal erişim desteği ile bütünsel eleştirel analiz.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "tr",
+  "categories": [
+    "education",
+    "productivity",
+    "medical"
+  ],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

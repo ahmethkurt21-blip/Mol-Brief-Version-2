@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>MolBrief — Günlük MBG Makale Analizi</title>
+  <meta name="description" content="Moleküler Biyoloji ve Genetik alanında günlük rastgele hakemli makale keşfi, tam metin/PDF ayıklama, Unpaywall ve kurumsal erişim desteği ile bütünsel eleştirel analiz." />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MolBrief" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <img src="./icons/icon-192.png" alt="MolBrief" class="brand-icon" />
+        <div class="brand-text">
+          <span class="brand-name">MolBrief v2</span>
+          <span class="brand-sub">Bütünsel MBG Literatür Analizi</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="timerBtn" class="pill-btn" title="Okuma zamanlayıcısı (başlat/duraklat, çift tıkla sıfırla)">
+          <span>⏱</span><span id="timerDisplay">07:00</span>
+        </button>
+        <button id="streakBadge" class="pill-btn" title="Okuma serisi">
+          <span>🔥</span><span id="streakCount">0</span>
+        </button>
+        <button id="themeToggle" class="icon-btn" title="Tema değiştir" aria-label="Tema değiştir">☀️</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- TAB 1: KEŞFET -->
+    <section id="tab-discover" class="tab-panel active">
+      <div class="card">
+        <div class="card-title">🧬 Günlük Makale Keşfi (PubMed &amp; Europe PMC)</div>
+        <div id="subfieldChips" class="chip-row"></div>
+        <div class="controls-grid">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <div class="segmented" role="group" aria-label="Erişim filtresi">
+              <button type="button" data-access="all" class="active">Tüm Literatür</button>
+              <button type="button" data-access="oa">Sadece Açık Erişim</button>
+            </div>
+            <select id="yearFilter" class="select-input" aria-label="Yıl aralığı">
+              <option value="3y">Son 3 Yıl</option>
+              <option value="5y" selected>Son 5 Yıl</option>
+              <option value="all">2015–2026</option>
+            </select>
+            <select id="depthSelect" class="select-input" aria-label="Analiz derinliği">
+              <option value="comprehensive" selected>📖 Kapsamlı Analiz (Bütünsel)</option>
+              <option value="concise">⚡ Hızlı Özet (5 Dk)</option>
+            </select>
+          </div>
+          <button id="fetchArticleBtn" class="btn btn-primary">🎲 Rastgele Makale Getir</button>
+        </div>
+      </div>
+
+      <div id="discoverLoading" class="loading-box hidden">
+        <div class="spinner"></div>
+        <span id="discoverLoadingText">Europe PMC / PubMed veritabanından güncel makale aranıyor...</span>
+      </div>
+
+      <div id="articleContainer" class="hidden">
+        <div class="card">
+          <div id="articleBadges" class="badge-row"></div>
+          <h2 id="articleTitle" class="article-title"></h2>
+          <div id="articleMeta" class="article-meta"></div>
+
+          <div id="unpaywallBox" class="unpaywall-box hidden"></div>
+
+          <div class="btn-row">
+            <button id="analyzeArticleBtn" class="btn btn-primary">✨ Bütünsel Analiz Oluştur</button>
+            <button id="schoolAccessBtn" class="btn btn-amber">🏛️ Okul Erişimiyle Aç</button>
+            <a id="doiLinkBtn" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">🔗 DOI / Kaynak</a>
+            <button id="sendToPdfHintBtn" class="btn btn-sky">📄 PDF İndirdim → Analiz Et</button>
+          </div>
+
+          <details class="abstract-toggle">
+            <summary>Orijinal Özet (Abstract) Göster / Gizle</summary>
+            <div id="articleAbstract" class="abstract-text"></div>
+          </details>
+        </div>
+
+        <div id="discoverAnalyzeLoading" class="loading-box hidden">
+          <div class="spinner"></div>
+          <span id="discoverAnalyzeLoadingText">Makale 6 bilimsel boyutta kapsamlı olarak analiz ediliyor...</span>
+        </div>
+
+        <div id="discoverKeylessNotice" class="callout-warn hidden"></div>
+        <div id="discoverAnalysisMount" class="analysis-section"></div>
+      </div>
+
+      <div id="discoverEmpty" class="card empty-state">
+        Yukarıdan bir MBG alt alanı seç (veya <strong>Rastgele</strong> bırak) ve <strong>Rastgele Makale Getir</strong> butonuna dokun.<br/>
+        <span style="font-size:0.82rem;color:var(--text-dim);">Açık erişimli makalelerde Europe PMC <strong>tam metni (Introduction, Methods, Results, Discussion)</strong> otomatik çekilir; kapalı makalelerde Unpaywall ve okul erişimiyle PDF yükleyerek tam analiz alabilirsin.</span>
+      </div>
+    </section>
+
+    <!-- TAB 2: PDF / METİN -->
+    <section id="tab-pdf" class="tab-panel">
+      <div class="card">
+        <div class="card-title">📄 Kapalı Erişimli PDF veya Özel Metin Analizi</div>
+        <p class="card-subtitle">
+          Okul erişimiyle indirdiğin tam metin PDF makaleyi seç; <strong>PDF.js tamamen cihazında yerel olarak</strong> metni ayıklar (sunucuya yüklenmez), kaynakçayı temizler ve uzun makalelerde bile <strong>Methods + Results + Discussion</strong> bölümlerini koruyarak kapsamlı analiz hazırlar.
+        </p>
+
+        <div id="pdfDropzone" class="dropzone" tabindex="0" role="button" aria-label="PDF dosyası seç veya sürükle">
+          <div class="dropzone-icon">📑</div>
+          <div><strong>PDF Dosyası Seç</strong> veya buraya sürükle</div>
+          <div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px;">Nature, Science, Cell, ASM vb. tam metin PDF'leri desteklenir (ilk 40 sayfa, 45.000 karaktere kadar akıllı bölüm örnekleme)</div>
+          <input id="pdfFileInput" type="file" accept="application/pdf,.pdf" class="hidden" />
+        </div>
+
+        <div id="pdfProgressWrap" class="hidden" style="margin-top:12px;">
+          <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:var(--text-muted);">
+            <span id="pdfProgressLabel">PDF okunuyor...</span>
+            <span id="pdfProgressPct">0%</span>
+          </div>
+          <div class="progress-track"><div id="pdfProgressFill" class="progress-fill"></div></div>
+        </div>
+
+        <div id="pdfSectionsBadges" class="badge-row" style="margin-top:10px;"></div>
+
+        <div class="field-group" style="margin-top:14px;">
+          <label class="field-label" for="customDoiInput">DOI ile Otomatik Künye Çek (Opsiyonel)</label>
+          <div class="input-with-btn">
+            <input id="customDoiInput" type="text" class="text-input" placeholder="Örn: 10.1038/s41586-024-07123-x" />
+            <button id="lookupDoiBtn" class="btn btn-secondary">Künye Çek</button>
+          </div>
+          <div id="customDoiStatus" class="field-help"></div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="customTitleInput">Makale Başlığı</label>
+          <input id="customTitleInput" type="text" class="text-input" placeholder="PDF'den otomatik doldurulur veya kendin yaz" />
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">
+          <div class="field-group">
+            <label class="field-label" for="customSubfieldSelect">Alt Alan Etiketi</label>
+            <select id="customSubfieldSelect" class="select-input" style="width:100%;"></select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="customDepthSelect">Analiz Derinliği</label>
+            <select id="customDepthSelect" class="select-input" style="width:100%;">
+              <option value="comprehensive" selected>📖 Kapsamlı (Bütünsel Anlayış)</option>
+              <option value="concise">⚡ Hızlı Özet (5 Dk)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="customTextInput">Ayıklanan veya Yapıştırılan Makale Metni</label>
+          <textarea id="customTextInput" class="textarea-input" style="min-height:160px;" placeholder="PDF yüklediğinde Abstract, Introduction, Methods, Results ve Discussion bölümleri otomatik buraya gelir. İstersen doğrudan metin de yapıştırabilirsin."></textarea>
+          <div id="customCharCount" class="field-help">0 karakter</div>
+        </div>
+
+        <div class="btn-row">
+          <button id="analyzeCustomBtn" class="btn btn-primary">✨ Bu Makaleyi Bütünsel Analiz Et</button>
+          <button id="copyCustomPromptBtn" class="btn btn-secondary">📋 Prompt Kopyala (API'siz)</button>
+          <button id="clearCustomBtn" class="btn btn-danger btn-sm">Temizle</button>
+        </div>
+      </div>
+
+      <div id="customAnalyzeLoading" class="loading-box hidden">
+        <div class="spinner"></div>
+        <span id="customAnalyzeLoadingText">Yüklenen makale metni 6 bilimsel boyutta kapsamlı olarak analiz ediliyor...</span>
+      </div>
+
+      <div id="customKeylessNotice" class="callout-warn hidden"></div>
+      <div id="customAnalysisMount" class="analysis-section"></div>
+    </section>
+
+    <!-- TAB 3: ARŞİV & VİZYON -->
+    <section id="tab-archive" class="tab-panel">
+      <div class="card">
+        <div class="card-title">📊 Okuma Serisi ve MBG Vizyon Haritası</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <span id="archiveStatsSummary" style="font-size:0.86rem;color:var(--text-muted);">Toplam 0 makale analiz edildi.</span>
+          <div style="display:flex;gap:6px;">
+            <button id="exportAllMdBtn" class="btn btn-secondary btn-sm">📝 Tümünü Markdown Kopyala</button>
+            <button id="exportJsonBtn" class="btn btn-secondary btn-sm">💾 JSON Yedekle</button>
+          </div>
+        </div>
+        <div id="streakStrip" class="streak-strip"></div>
+        <div style="margin-top:16px;">
+          <div style="font-size:0.84rem;font-weight:700;margin-bottom:8px;">Alt Alan Kapsamı (Keşfedilmeyen Alanları Gör)</div>
+          <div id="visionMap"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📚 Kayıtlı Makale Arşivi</div>
+        <div class="controls-grid" style="margin-bottom:12px;">
+          <input id="archiveSearch" type="search" class="text-input" style="max-width:340px;" placeholder="Başlık, not, mekanizma veya yöntem ara..." />
+          <div id="archiveTagFilters" class="chip-row" style="margin:0;"></div>
+        </div>
+        <div id="archiveList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: AYARLAR -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="card">
+        <div class="card-title">🤖 Gemini API Ayarları (Kendi Ücretsiz Anahtarın)</div>
+        <div class="callout-info">
+          API anahtarın hiçbir harici sunucuya gönderilmez; yalnızca tarayıcının yerel hafızasında (<code>localStorage</code>) saklanır ve analiz istediğinde doğrudan Google Gemini API'ye bağlanır.
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="apiKeyInput">Google AI Studio Gemini API Anahtarı</label>
+          <div class="input-with-btn">
+            <input id="apiKeyInput" type="password" class="text-input" placeholder="AIzaSy..." autocomplete="off" />
+            <button id="toggleApiKeyVis" type="button" class="btn btn-secondary">👁️</button>
+          </div>
+          <div class="field-help">
+            Ücretsiz anahtar almak için: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color:var(--sky);">aistudio.google.com/apikey</a>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="modelSelect">Gemini Modeli</label>
+          <select id="modelSelect" class="select-input" style="width:100%;">
+            <option value="gemini-2.5-flash">gemini-2.5-flash (Önerilen — Kapsamlı Analiz İçin İdeal)</option>
+            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (En Yüksek Ücretsiz Kota)</option>
+            <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+            <option value="custom">Özel Model Adı Gir...</option>
+          </select>
+        </div>
+
+        <div id="customModelGroup" class="field-group hidden">
+          <label class="field-label" for="customModelInput">Özel Model Adı</label>
+          <input id="customModelInput" type="text" class="text-input" placeholder="Örn: gemini-2.5-pro" />
+        </div>
+
+        <div class="btn-row">
+          <button id="saveApiBtn" class="btn btn-primary">💾 API Ayarlarını Kaydet</button>
+          <button id="testApiBtn" class="btn btn-sky">⚡ Bağlantıyı Test Et</button>
+        </div>
+        <div id="apiTestResult" class="field-help" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🏛️ Kurumsal Kütüphane Erişimi (Okul Proxy / VETİS)</div>
+        <div class="callout-warn">
+          <strong>Güvenlik Kuralı:</strong> Üniversite şifreni kesinlikle bu uygulamaya girme. "Okul Erişimiyle Aç" butonu makaleyi kendi tarayıcında açar, kurumsal oturumunu orada güvenle kullanırsın ve DOI otomatik panoya kopyalanır.
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="proxyModeSelect">Erişim Yöntemi Şablonu</label>
+          <select id="proxyModeSelect" class="select-input" style="width:100%;">
+            <option value="portal">VETİS / Kampüs Dışı Portal Modu (Portal aç + DOI kopyala)</option>
+            <option value="ezproxy">EZproxy Şablonu (URL yönlendirmeli)</option>
+            <option value="openathens">OpenAthens Yönlendirici</option>
+            <option value="custom">Özel URL Şablonu ({url} veya {doi})</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="proxyUrlInput">Üniversite Proxy veya VETİS Adresi</label>
+          <input id="proxyUrlInput" type="url" class="text-input" placeholder="https://vetis.universiteniz.edu.tr/ veya https://proxy.universite.edu.tr/login?url={url}" />
+          <div class="field-help">
+            Önizleme (örnek DOI: <code>10.1038/nature12373</code>):
+            <code id="proxyPreview" class="preview-code"></code>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="unpaywallEmailInput">Unpaywall API İletişim E-postası (Şifre gerekmez)</label>
+          <input id="unpaywallEmailInput" type="email" class="text-input" placeholder="ad.soyad@std.yildiz.edu.tr veya kişisel e-posta" />
+          <div class="field-help">Unpaywall, yasal açık erişim PDF kontrolü için yalnızca tanımlayıcı bir e-posta adresi ister.</div>
+        </div>
+
+        <div class="btn-row">
+          <button id="saveProxyBtn" class="btn btn-primary">💾 Erişim Ayarlarını Kaydet</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📱 Uygulama Kurulumu (PWA) ve Veri Yönetimi</div>
+        <div class="btn-row">
+          <button id="installPwaBtn" class="btn btn-primary hidden">📲 Ana Ekrana Uygulama Olarak Kur</button>
+          <button id="importJsonBtn" class="btn btn-secondary">📥 JSON Yedek Yükle</button>
+          <input id="importJsonInput" type="file" accept="application/json,.json" class="hidden" />
+          <button id="resetSeenBtn" class="btn btn-secondary">🔄 Görülen Makale Geçmişini Sıfırla</button>
+        </div>
+        <p id="pwaStatusText" class="field-help" style="margin-top:10px;"></p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" aria-label="Ana menü">
+    <div class="bottom-nav-inner">
+      <button class="nav-item active" data-tab="discover">
+        <span class="nav-icon">🔬</span>
+        <span>Keşfet</span>
+      </button>
+      <button class="nav-item" data-tab="pdf">
+        <span class="nav-icon">📄</span>
+        <span>PDF / Metin</span>
+      </button>
+      <button class="nav-item" data-tab="archive">
+        <span class="nav-icon">📚</span>
+        <span>Arşiv</span>
+      </button>
+      <button class="nav-item" data-tab="settings">
+        <span class="nav-icon">⚙️</span>
+        <span>Ayarlar</span>
+      </button>
+    </div>
+  </nav>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
